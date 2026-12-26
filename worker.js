@@ -1,4 +1,8 @@
-const SOLANA_DEVNET_RPC = 'https://api.devnet.solana.com';
+const SOLANA_DEVNET_RPCS = [
+  'https://solana-devnet-rpc.publicnode.com',
+  'https://api.devnet.solana.com',
+];
+const SOLANA_DEVNET_RPC = SOLANA_DEVNET_RPCS[0];
 const TREASURY_PUBKEY = '8juYV1utnBHYTXTaLE3efWHdaSMmZN4qtqxjA9f63FZW';
 const SOLA_MINT_PUBKEY = '8Hj5tcBzRSFJs9oSPXmYWtjQYf6EFUax39uSKvRQyy5H';
 const EXPLORER_BASE = 'https://explorer.solana.com';
@@ -47,19 +51,31 @@ const BUILDER_GRANTS = [
 ];
 
 async function solanaRpc(method, params = []) {
-  const res = await fetch(SOLANA_DEVNET_RPC, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-  });
-  if (!res.ok) {
-    throw new Error(`Solana RPC HTTP ${res.status}`);
+  let lastErr = 'No RPCs configured';
+  for (const rpcUrl of SOLANA_DEVNET_RPCS) {
+    try {
+      const res = await fetch(rpcUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'User-Agent': 'sola-devnet-treasury/0.1.1',
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+      });
+      if (!res.ok) {
+        lastErr = `${rpcUrl} HTTP ${res.status}`;
+        continue;
+      }
+      const data = await res.json();
+      if (data.error) {
+        return { rpc_error: data.error, rpc_used: rpcUrl };
+      }
+      return { result: data.result, rpc_used: rpcUrl };
+    } catch (err) {
+      lastErr = `${rpcUrl} ${String(err)}`;
+    }
   }
-  const data = await res.json();
-  if (data.error) {
-    return { rpc_error: data.error };
-  }
-  return { result: data.result };
+  throw new Error(`All Solana Devnet RPCs failed: ${lastErr}`);
 }
 
 function jsonResponse(data, status = 200) {
