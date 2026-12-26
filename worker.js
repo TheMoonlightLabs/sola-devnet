@@ -1,6 +1,6 @@
 const SOLANA_DEVNET_RPCS = [
+  'https://devnet.rpcpool.com',
   'https://solana-devnet.api.onfinality.io/public',
-  'https://solana-devnet-rpc.publicnode.com',
   'https://api.devnet.solana.com',
 ];
 const SOLANA_DEVNET_RPC = SOLANA_DEVNET_RPCS[0];
@@ -52,19 +52,16 @@ const BUILDER_GRANTS = [
 ];
 
 async function solanaRpc(method, params = []) {
-  let lastErr = 'No RPCs configured';
+  const errors = [];
   for (const rpcUrl of SOLANA_DEVNET_RPCS) {
     try {
       const res = await fetch(rpcUrl, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'User-Agent': 'sola-devnet-treasury/0.1.1',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
       });
       if (!res.ok) {
-        lastErr = `${rpcUrl} HTTP ${res.status}`;
+        errors.push(`${rpcUrl} HTTP ${res.status}`);
         continue;
       }
       const data = await res.json();
@@ -73,10 +70,10 @@ async function solanaRpc(method, params = []) {
       }
       return { result: data.result, rpc_used: rpcUrl };
     } catch (err) {
-      lastErr = `${rpcUrl} ${String(err)}`;
+      errors.push(`${rpcUrl} ${String(err)}`);
     }
   }
-  throw new Error(`All Solana Devnet RPCs failed: ${lastErr}`);
+  throw new Error(`All Solana Devnet RPCs failed: ${errors.join(' | ')}`);
 }
 
 function jsonResponse(data, status = 200) {
