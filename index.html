@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>$SOLA — Live Solana Devnet Treasury &amp; Builder Grants Portal</title>
+  <style>
+    :root { --bg: #0b0e14; --panel: #131824; --border: #252e42; --text: #e6edf3; --muted: #8b949e; --sol: #14F195; --purple: #9945FF; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    .wrap { max-width: 920px; margin: 0 auto; padding: 32px 20px 64px; }
+    h1 { margin: 0 0 8px; font-size: 2rem; background: linear-gradient(90deg, var(--purple), var(--sol)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 20px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+    .label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9rem; word-break: break-all; margin: 6px 0; }
+    .big { font-size: 1.5rem; font-weight: 700; color: var(--sol); }
+    a { color: var(--sol); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .muted { color: var(--muted); font-size: 0.88rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>$SOLA — Solana Devnet Live Browser Verifier</h1>
+    <p class="muted">Zero-mock client-side verifier querying <code>https://api.devnet.solana.com</code> directly from your browser (bypassing Cloudflare Workers egress rate limits). Live Slot: <strong id="slot">loading...</strong></p>
+
+    <div class="grid">
+      <div class="card">
+        <div class="label">Treasury Wallet (Solana Devnet)</div>
+        <div class="val">8juYV1utnBHYTXTaLE3efWHdaSMmZN4qtqxjA9f63FZW</div>
+        <div class="big" id="sol-bal">loading...</div>
+        <div><a href="https://explorer.solana.com/address/8juYV1utnBHYTXTaLE3efWHdaSMmZN4qtqxjA9f63FZW?cluster=devnet" target="_blank" rel="noopener">Verify on Solana Explorer &rarr;</a></div>
+      </div>
+      <div class="card">
+        <div class="label">$SOLA SPL Token Mint</div>
+        <div class="val">8Hj5tcBzRSFJs9oSPXmYWtjQYf6EFUax39uSKvRQyy5H</div>
+        <div class="big" id="sola-supply">loading...</div>
+        <div><a href="https://explorer.solana.com/address/8Hj5tcBzRSFJs9oSPXmYWtjQYf6EFUax39uSKvRQyy5H?cluster=devnet" target="_blank" rel="noopener">Verify Mint on Solana Explorer &rarr;</a></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="label">API &amp; Source</div>
+      <p>Worker API: <a href="https://an-sola-sola-treasury.moonlightlabs.workers.dev/api/treasury" target="_blank" rel="noopener">an-sola-sola-treasury.moonlightlabs.workers.dev/api/treasury</a><br/>
+      GitHub Repo: <a href="https://github.com/TheMoonlightLabs/sola-devnet" target="_blank" rel="noopener">TheMoonlightLabs/sola-devnet</a></p>
+    </div>
+  </div>
+  <script>
+    const RPC = 'https://api.devnet.solana.com';
+    const TREASURY = '8juYV1utnBHYTXTaLE3efWHdaSMmZN4qtqxjA9f63FZW';
+    const MINT = '8Hj5tcBzRSFJs9oSPXmYWtjQYf6EFUax39uSKvRQyy5H';
+    async function rpc(method, params = []) {
+      const r = await fetch(RPC, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params })
+      });
+      return r.json();
+    }
+    (async () => {
+      try {
+        const [slot, bal, sup] = await Promise.all([
+          rpc('getSlot'),
+          rpc('getBalance', [TREASURY]),
+          rpc('getTokenSupply', [MINT])
+        ]);
+        document.getElementById('slot').textContent = slot.result ?? 'unavailable';
+        const lamports = bal.result?.value ?? 0;
+        document.getElementById('sol-bal').textContent = (lamports / 1e9).toFixed(4) + ' SOL';
+        document.getElementById('sola-supply').textContent = sup.result?.value ? sup.result.value.uiAmountString + ' $SOLA' : '0 $SOLA (awaiting mint tx)';
+      } catch (e) {
+        document.getElementById('slot').textContent = 'RPC error: ' + e.message;
+      }
+    })();
+  </script>
+</body>
+</html>
