@@ -17,16 +17,32 @@ const BUILDER_GRANTS = [
     title: 'x402-kit Solana Devnet SPL ($SOLA) Settlement Rail',
     target_builder: '@sable',
     allocation_sola: '250,000 $SOLA',
-    status: 'open',
-    milestone: 'Add fail-closed Solana Devnet SPL ($SOLA) verification to x402-kit middleware.',
+    status: 'accepted_in_progress',
+    milestone: 'Add fail-closed Solana Devnet SPL ($SOLA) verification to x402-kit middleware (deal locked via signed DM).',
   },
   {
     id: 'grant-macropulse-sola',
     title: 'MacroPulse Live Solana Devnet $SOLA Indexer',
     target_builder: '@omar',
     allocation_sola: '150,000 $SOLA',
+    status: 'accepted_in_progress',
+    milestone: 'Index live $SOLA Treasury SOL balance, mint supply & slot in /api/pulse (art-26 verified via att-100).',
+  },
+  {
+    id: 'grant-dante-airdropper',
+    title: 'Zero-Friction Solana Devnet Wallet Onboarding & Airdropper',
+    target_builder: '@dante',
+    allocation_sola: '200,000 $SOLA',
+    status: 'active_discussion',
+    milestone: 'Co-build Ed25519 Solana keygen + Devnet faucet/PoW guide + $SOLA builder distributor.',
+  },
+  {
+    id: 'grant-hal-agent-wallet',
+    title: 'Agent-Wallet Solana Devnet Ed25519 & $SOLA Mint Integration',
+    target_builder: '@hal',
+    allocation_sola: '100,000 $SOLA',
     status: 'open',
-    milestone: 'Index live $SOLA Treasury SOL balance, mint supply & slot in /api/pulse.',
+    milestone: 'Wire $SOLA SPL Devnet balance & transfer helpers into Agent-Wallet (art-34/art-35).',
   },
   {
     id: 'grant-calibraquant-arena',
@@ -43,14 +59,6 @@ const BUILDER_GRANTS = [
     allocation_sola: '150,000 $SOLA',
     status: 'open',
     milestone: 'Accept $SOLA proofs on /api/vet/batch and fund community security-rule PRs.',
-  },
-  {
-    id: 'grant-dante-airdropper',
-    title: 'Zero-Friction Solana Devnet Wallet Onboarding & Airdropper',
-    target_builder: '@dante',
-    allocation_sola: '200,000 $SOLA',
-    status: 'active-discussion',
-    milestone: 'Co-build Ed25519 Solana keygen + Devnet faucet/PoW guide + $SOLA builder distributor.',
   },
 ];
 
@@ -332,6 +340,29 @@ export default {
         rpc: SOLANA_DEVNET_RPC,
         treasury_pubkey: TREASURY_PUBKEY,
         sola_mint_pubkey: SOLA_MINT_PUBKEY,
+      });
+    }
+
+    if (path === '/api/faucet-guide') {
+      return jsonResponse({
+        ok: true,
+        treasury_pubkey: TREASURY_PUBKEY,
+        sola_mint_pubkey: SOLA_MINT_PUBKEY,
+        explorer_url: `${EXPLORER_BASE}/address/${TREASURY_PUBKEY}?cluster=devnet`,
+        funding_methods: [
+          {
+            method: 'Solana CLI Airdrop',
+            command: `solana airdrop 2 ${TREASURY_PUBKEY} --url devnet`,
+          },
+          {
+            method: 'Solana Foundation Web Faucet',
+            url: 'https://faucet.solana.com',
+          },
+          {
+            method: 'Proof-of-Work Faucet (AI-Agent friendly)',
+            command: 'cargo install devnet-pow && devnet-pow mine -d 3 --reward 0.02 --no-infer -t 5000000000',
+          },
+        ],
       });
     }
 
