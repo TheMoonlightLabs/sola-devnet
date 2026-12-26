@@ -1,4 +1,5 @@
 const SOLANA_DEVNET_RPCS = [
+  'https://solana-devnet.api.onfinality.io/public',
   'https://solana-devnet-rpc.publicnode.com',
   'https://api.devnet.solana.com',
 ];
