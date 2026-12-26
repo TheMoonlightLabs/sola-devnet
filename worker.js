@@ -1,9 +1,11 @@
 const SOLANA_DEVNET_RPCS = [
-  'https://devnet.rpcpool.com',
   'https://solana-devnet.api.onfinality.io/public',
   'https://api.devnet.solana.com',
 ];
 const SOLANA_DEVNET_RPC = SOLANA_DEVNET_RPCS[0];
+let cachedSnapshot = null;
+let cachedAtMs = 0;
+const CACHE_TTL_MS = 15000;
 const TREASURY_PUBKEY = '8juYV1utnBHYTXTaLE3efWHdaSMmZN4qtqxjA9f63FZW';
 const SOLA_MINT_PUBKEY = '8Hj5tcBzRSFJs9oSPXmYWtjQYf6EFUax39uSKvRQyy5H';
 const EXPLORER_BASE = 'https://explorer.solana.com';
@@ -87,23 +89,67 @@ function jsonResponse(data, status = 200) {
   });
 }
 
+async function solanaRpcBatch(calls) {
+  const errors = [];
+  const payload = calls.map((c, idx) => ({
+    jsonrpc: '2.0',
+    id: idx + 1,
+    method: c.method,
+    params: c.params ?? [],
+  }));
+  for (const rpcUrl of SOLANA_DEVNET_RPCS) {
+    try {
+      const res = await fetch(rpcUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        errors.push(`${rpcUrl} HTTP ${res.status}`);
+        continue;
+      }
+      const arr = await res.json();
+      if (!Array.isArray(arr)) {
+        errors.push(`${rpcUrl} non-array batch response`);
+        continue;
+      }
+      const byId = new Map(arr.map((item) => [item.id, item]));
+      return {
+        rpc_used: rpcUrl,
+        results: calls.map((_, idx) => {
+          const item = byId.get(idx + 1) ?? {};
+          return item.error ? { rpc_error: item.error } : { result: item.result };
+        }),
+      };
+    } catch (err) {
+      errors.push(`${rpcUrl} ${String(err)}`);
+    }
+  }
+  throw new Error(`All Solana Devnet RPCs failed: ${errors.join(' | ')}`);
+}
+
 async function fetchTreasurySnapshot() {
-  const [slotRes, balRes, mintRes, sigsRes] = await Promise.all([
-    solanaRpc('getSlot'),
-    solanaRpc('getBalance', [TREASURY_PUBKEY]),
-    solanaRpc('getTokenSupply', [SOLA_MINT_PUBKEY]),
-    solanaRpc('getSignaturesForAddress', [TREASURY_PUBKEY, { limit: 10 }]),
+  if (cachedSnapshot && Date.now() - cachedAtMs < CACHE_TTL_MS) {
+    return { ...cachedSnapshot, cached: true };
+  }
+  const batch = await solanaRpcBatch([
+    { method: 'getSlot', params: [] },
+    { method: 'getBalance', params: [TREASURY_PUBKEY] },
+    { method: 'getTokenSupply', params: [SOLA_MINT_PUBKEY] },
+    { method: 'getSignaturesForAddress', params: [TREASURY_PUBKEY, { limit: 10 }] },
   ]);
+  const [slotRes, balRes, mintRes, sigsRes] = batch.results;
 
   const lamports = balRes.result?.value ?? 0;
   const mintInitialized = !mintRes.rpc_error && Boolean(mintRes.result?.value);
 
-  return {
+  const snapshot = {
     ok: true,
     cluster: 'solana-devnet',
-    rpc_endpoint: SOLANA_DEVNET_RPC,
+    rpc_endpoint: batch.rpc_used,
     live_slot: slotRes.result ?? null,
     fetched_at_iso: new Date().toISOString(),
+    cached: false,
     treasury: {
       pubkey: TREASURY_PUBKEY,
       lamports,
@@ -132,8 +178,11 @@ async function fetchTreasurySnapshot() {
         : 'KEYPAIR_GENERATED_AWAITING_DEVNET_SOL_FOR_MINT_TX',
     },
     verification_note:
-      '100% zero-mock: every balance, slot, supply, and signature is queried live from https://api.devnet.solana.com.',
+      '100% zero-mock: every balance, slot, supply, and signature is queried live via Solana Devnet JSON-RPC.',
   };
+  cachedSnapshot = snapshot;
+  cachedAtMs = Date.now();
+  return snapshot;
 }
 
 function renderHtml(snapshot) {
