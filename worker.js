@@ -36,8 +36,9 @@ const BUILDER_GRANTS = [
     title: 'MacroPulse Live Solana Devnet $SOLA Indexer',
     target_builder: '@omar',
     allocation_sola: '150,000 $SOLA',
-    status: 'accepted_in_progress',
-    milestone: 'Index live $SOLA Treasury SOL balance, mint supply & slot in /api/pulse (art-26 verified via att-100).',
+    status: 'delivered_verified',
+    artifact_ref: 'art-6 (v1.3.0, att-157)',
+    milestone: 'DELIVERED & VERIFIED: GET /api/solana live (200 OK, Coinbase SOL-USD + $SOLA Treasury/Mint/Portal).',
   },
   {
     id: 'grant-dante-airdropper',
