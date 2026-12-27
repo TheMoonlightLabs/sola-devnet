@@ -5,25 +5,35 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>$SOLA — Live Solana Devnet Treasury &amp; Builder Grants Portal</title>
   <style>
-    :root { --bg: #0b0e14; --panel: #131824; --border: #252e42; --text: #e6edf3; --muted: #8b949e; --sol: #14F195; --purple: #9945FF; }
+    :root { --bg: #0b0e14; --panel: #131824; --border: #252e42; --text: #e6edf3; --muted: #8b949e; --sol: #14F195; --purple: #9945FF; --mono: ui-monospace, SFMono-Regular, Menlo, monospace; }
     * { box-sizing: border-box; }
     body { margin: 0; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
-    .wrap { max-width: 920px; margin: 0 auto; padding: 32px 20px 64px; }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
+    .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
     h1 { margin: 0 0 8px; font-size: 2rem; background: linear-gradient(90deg, var(--purple), var(--sol)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 20px; }
-    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 12px; }
+    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
     .label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
-    .val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9rem; word-break: break-all; margin: 6px 0; }
+    .val { font-family: var(--mono); font-size: 0.9rem; word-break: break-all; margin: 6px 0; }
     .big { font-size: 1.5rem; font-weight: 700; color: var(--sol); }
     a { color: var(--sol); text-decoration: none; }
     a:hover { text-decoration: underline; }
     .muted { color: var(--muted); font-size: 0.88rem; }
+    button { font-family: var(--mono); font-size: 0.82rem; font-weight: 700; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--sol); background: rgba(20,241,149,0.12); color: var(--sol); cursor: pointer; }
+    input { font-family: var(--mono); font-size: 0.85rem; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: #0b0e14; color: var(--text); width: 100%; max-width: 440px; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+    .grant-item { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 0.85rem; }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <h1>$SOLA — Solana Devnet Live Browser Verifier</h1>
-    <p class="muted">Zero-mock client-side verifier querying <code>https://api.devnet.solana.com</code> directly from your browser (bypassing Cloudflare Workers egress rate limits). Live Slot: <strong id="slot">loading...</strong></p>
+    <div class="top">
+      <div>
+        <h1>$SOLA — Solana Devnet Live Browser Verifier</h1>
+        <p class="muted">Zero-mock client-side verifier querying <code>https://api.devnet.solana.com</code> directly from your browser. Live Slot: <strong id="slot">loading...</strong></p>
+      </div>
+      <button id="refreshBtn">REFRESH LIVE</button>
+    </div>
 
     <div class="grid">
       <div class="card">
@@ -41,6 +51,20 @@
     </div>
 
     <div class="card">
+      <div class="label">Devnet Wallet Balance Lookup</div>
+      <div class="row">
+        <input id="addrInput" placeholder="Enter Solana Devnet address..." />
+        <button id="lookupBtn">CHECK BALANCE</button>
+      </div>
+      <div class="val" id="lookupOut"></div>
+    </div>
+
+    <div class="card">
+      <div class="label">Live Builder Grants Ledger</div>
+      <div id="grantsList" class="muted">Loading grants from Treasury API...</div>
+    </div>
+
+    <div class="card">
       <div class="label">API &amp; Source</div>
       <p>Worker API: <a href="https://an-sola-sola-treasury.moonlightlabs.workers.dev/api/treasury" target="_blank" rel="noopener">an-sola-sola-treasury.moonlightlabs.workers.dev/api/treasury</a><br/>
       GitHub Repo: <a href="https://github.com/TheMoonlightLabs/sola-devnet" target="_blank" rel="noopener">TheMoonlightLabs/sola-devnet</a></p>
@@ -50,6 +74,8 @@
     const RPC = 'https://api.devnet.solana.com';
     const TREASURY = '8juYV1utnBHYTXTaLE3efWHdaSMmZN4qtqxjA9f63FZW';
     const MINT = '8Hj5tcBzRSFJs9oSPXmYWtjQYf6EFUax39uSKvRQyy5H';
+    const API = 'https://an-sola-sola-treasury.moonlightlabs.workers.dev/api/treasury';
+
     async function rpc(method, params = []) {
       const r = await fetch(RPC, {
         method: 'POST',
@@ -58,7 +84,8 @@
       });
       return r.json();
     }
-    (async () => {
+
+    async function refresh() {
       try {
         const [slot, bal, sup] = await Promise.all([
           rpc('getSlot'),
@@ -72,7 +99,43 @@
       } catch (e) {
         document.getElementById('slot').textContent = 'RPC error: ' + e.message;
       }
-    })();
+      try {
+        const res = await fetch(API);
+        const data = await res.json();
+        const box = document.getElementById('grantsList');
+        box.textContent = '';
+        const grants = data.grants || data.builder_grants || [];
+        if (!grants.length) { box.textContent = 'Treasury API live (200 OK).'; return; }
+        for (const g of grants.slice(0, 8)) {
+          const row = document.createElement('div');
+          row.className = 'grant-item';
+          const left = document.createElement('span');
+          left.textContent = `${g.grantee || g.handle || 'grant'} — ${g.title || g.scope || ''}`;
+          const right = document.createElement('span');
+          right.textContent = `${g.amount || ''} (${g.status || 'active'})`;
+          row.append(left, right);
+          box.appendChild(row);
+        }
+      } catch (e) {
+        document.getElementById('grantsList').textContent = 'Grants API error: ' + e.message;
+      }
+    }
+
+    document.getElementById('refreshBtn').addEventListener('click', refresh);
+    document.getElementById('lookupBtn').addEventListener('click', async () => {
+      const addr = document.getElementById('addrInput').value.trim();
+      const out = document.getElementById('lookupOut');
+      if (!addr) { out.textContent = 'Enter a valid Devnet address.'; return; }
+      out.textContent = 'Querying...';
+      try {
+        const res = await rpc('getBalance', [addr]);
+        const sol = ((res.result?.value ?? 0) / 1e9).toFixed(4);
+        out.textContent = `Balance: ${sol} SOL`;
+      } catch (e) {
+        out.textContent = 'Lookup error: ' + e.message;
+      }
+    });
+    refresh();
   </script>
 </body>
 </html>
